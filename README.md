@@ -53,6 +53,97 @@ deactivate
 
 Mapa `.venv/` je vključena v `.gitignore` in se ne shranjuje v Git. Vsak razvijalec ustvari svoje okolje iz `requirements.txt`.
 
+## gRPC
+
+The unary `MedBriefService.AnalyzeDocument` RPC calls the existing
+`scraping.research.analysis.analyze_document` function. It accepts document text
+and type, and returns `document_type`, `summary`, and `missing_fields` as typed
+protobuf fields. The Streamlit document-analysis form uses the same gRPC client.
+
+Flow: CLI or Streamlit -> generated stub -> local gRPC server -> existing
+document analysis -> protobuf response. The client never calls OpenAI directly.
+
+Run all commands below from `C:\Users\User\MedBrief` in **Windows PowerShell**,
+using Python 3.12+ and the existing `.venv`.
+
+Install dependencies and generate the protobuf code:
+
+```powershell
+cd C:\Users\User\MedBrief
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m grpc_tools.protoc -I . --python_out=. --grpc_python_out=. grpc_api/medbrief.proto
+```
+
+The compiler generates `grpc_api/medbrief_pb2.py` and
+`grpc_api/medbrief_pb2_grpc.py`. Do not edit these files by hand; regenerate them
+after changing the `.proto` contract.
+
+The server needs `OPENAI_API_KEY` in its environment or the root `.env` file.
+`OPENAI_MODEL` is optional; the existing analysis function defaults to
+`gpt-5.4-mini`. This method uses the OpenAI API and its normal account usage;
+it does not need Docker, SearXNG, or Frankensurf. Use synthetic document text.
+Keep existing `.env` entries when adding the OpenAI settings.
+
+**Terminal 1 - server:**
+
+```powershell
+.\.venv\Scripts\python.exe -m grpc_api.server
+```
+
+Expected startup message: `MedBrief gRPC listening on 127.0.0.1:50051`.
+This is a local development configuration with an insecure channel, without
+TLS or authentication. Stop the server with **Ctrl+C**.
+
+**Terminal 2 - client:**
+
+```powershell
+.\.venv\Scripts\python.exe -m grpc_api.client --document-type "Laboratorij" --text "Synthetic patient TEST-001. Laboratory report dated 2026-11-15: HbA1c 7.2 %. Glucose 8.1 mmol/L."
+```
+
+Successful output has this shape; the summary and missing fields depend on the
+model response:
+
+```text
+Document type: Laboratorij
+Summary: <document summary>
+Missing fields:
+- <missing field, or None if nothing was reported missing>
+```
+
+Valid document types are `Laboratorij`, `Odpustno pismo`, and `Napotnica`.
+The default RPC timeout is 70 seconds; use `--timeout 10` to change it. The
+server limits the external request to 60 seconds or the remaining RPC deadline,
+whichever is shorter.
+
+Manual invalid-input check (server running, no OpenAI call needed):
+
+```powershell
+.\.venv\Scripts\python.exe -m grpc_api.client --document-type "Laboratorij" --text " "
+```
+
+Expected: `gRPC INVALID_ARGUMENT: Document text is required.`
+An unsupported `--document-type "Unknown"` also returns `INVALID_ARGUMENT`.
+
+Stop the server, then repeat the client command with `--timeout 3`. Expected:
+`gRPC UNAVAILABLE` with a connection error. The client exits with code 1 on RPC
+failure; `$LASTEXITCODE` shows the exit code in PowerShell.
+
+Other statuses distinguish missing configuration or rejected credentials
+(`FAILED_PRECONDITION`), external connection/server failures (`UNAVAILABLE`),
+quota/rate limits (`RESOURCE_EXHAUSTED`), timeouts (`DEADLINE_EXCEEDED`), and
+invalid or failed model output (`INTERNAL`). Failures never return an empty
+successful analysis.
+
+For the existing UI, leave the gRPC server running and start Streamlit in another
+terminal:
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run scraping/research/app.py --server.address 127.0.0.1
+```
+
+The document-analysis form now requires this server. The separate research
+search setup is described below.
+
 ## Running the open-data visualization
 
 From the project root, run in **Windows PowerShell**:

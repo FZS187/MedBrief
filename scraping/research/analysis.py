@@ -2,7 +2,7 @@ import json
 import os
 from typing import Literal
 
-from openai import OpenAI, OpenAIError
+from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, Field
 
 from .config import get_openai_api_key
@@ -20,7 +20,7 @@ class DocumentAnalysis(BaseModel):
     missing_fields: list[str]
 
 
-def analyze_document(document_text: str, document_type: str) -> DocumentAnalysis:
+def analyze_document(document_text: str, document_type: str, *, timeout: float = 60.0) -> DocumentAnalysis:
     """Analyze user-supplied text and return a validated structured response."""
     document_text = document_text.strip()
     if not document_text:
@@ -28,10 +28,14 @@ def analyze_document(document_text: str, document_type: str) -> DocumentAnalysis
     if document_type not in DOCUMENT_TYPES:
         raise ValueError("Izberite veljavno vrsto dokumenta.")
 
-    api_key = get_openai_api_key()
+    # Configuration failures must remain distinct from invalid model responses.
+    try:
+        api_key = get_openai_api_key()
+    except ValueError as error:
+        raise RuntimeError("OpenAI API key is not configured.") from error
     model = os.getenv("OPENAI_MODEL", "").strip() or "gpt-5.4-mini"
     try:
-        with OpenAI(api_key=api_key, timeout=60.0, max_retries=0) as client:
+        with OpenAI(api_key=api_key, timeout=timeout, max_retries=0) as client:
             response = client.responses.parse(
                 model=model,
                 instructions=(
@@ -59,10 +63,6 @@ def analyze_document(document_text: str, document_type: str) -> DocumentAnalysis
             )
     except ValueError:
         raise ValueError("Model je vrnil neveljaven odgovor. Poskusite znova.") from None
-    except OpenAIError:
-        raise ValueError(
-            "Klic OpenAI ni uspel. Preverite ključ, dostop do modela, dobroimetje in povezavo."
-        ) from None
 
     result = response.output_parsed
     if response.status != "completed" or result is None:

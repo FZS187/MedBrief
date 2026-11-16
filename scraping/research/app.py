@@ -1,9 +1,11 @@
 import asyncio
 
+import grpc
 import streamlit as st
 
+from grpc_api.client import analyze_document
 from scraping.research.adapter import search_query
-from scraping.research.analysis import DOCUMENT_TYPES, analyze_document
+from scraping.research.analysis import DOCUMENT_TYPES
 
 
 def validate_query(query: str) -> str:
@@ -48,8 +50,8 @@ def main() -> None:
         try:
             with st.spinner("Analiziram dokument..."):
                 result = analyze_document(document_text, document_type)
-        except ValueError as error:
-            st.error(str(error))
+        except grpc.RpcError as error:
+            st.error(f"{error.code().name}: {error.details()}")
         else:
             st.session_state["document_analysis_result"] = result
             st.session_state["document_analysis_input"] = current_input
