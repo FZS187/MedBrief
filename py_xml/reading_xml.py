@@ -4,102 +4,102 @@ import json
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-PACIENTI_PATH = BASE_DIR / "data" / "pacienti.xml"
-DOKUMENTI_PATH = BASE_DIR / "data" / "dokumenti.xml"
-MERITVE_PATH = BASE_DIR / "data" / "meritve.xml"
+PATIENTS_PATH = BASE_DIR / "data" / "pacienti.xml"
+DOCUMENTS_PATH = BASE_DIR / "data" / "dokumenti.xml"
+MEASUREMENTS_PATH = BASE_DIR / "data" / "meritve.xml"
 
-def proveri_veze(pacienti, dokumenti, meritve):
-    pacient_ids = {p["id"] for p in pacienti}
-    dokument_ids = {d["id"] for d in dokumenti}
+def validate_relationships(patients, documents, measurements):
+    patient_ids = {p["id"] for p in patients}
+    document_ids = {d["id"] for d in documents}
 
-    for dokument in dokumenti:
-        if dokument["pacientId"] not in pacient_ids:
+    for document in documents:
+        if document["pacientId"] not in patient_ids:
             raise ValueError(
-                f"Dokument {dokument['id']}: "
-                f"pacient {dokument['pacientId']} ne obstaja."
+                f"Document {document['id']}: "
+                f"patient {document['pacientId']} does not exist."
             )
 
-    for meritev in meritve:
-        if meritev["dokumentId"] not in dokument_ids:
+    for measurement in measurements:
+        if measurement["dokumentId"] not in document_ids:
             raise ValueError(
-                f"Meritev {meritev['id']}: "
-                f"dokument {meritev['dokumentId']} ne obstaja."
+                f"Measurement {measurement['id']}: "
+                f"document {measurement['dokumentId']} does not exist."
             )
 
 
-def ucitaj_paciente(putanja):
-    stablo = ET.parse(putanja)
-    koren = stablo.getroot()
+def load_patients(path):
+    tree = ET.parse(path)
+    root = tree.getroot()
 
-    pacienti = []
-    vidjeni_id = set() #prazan skup napravis 
+    patients = []
+    seen_ids = set() # Track IDs already seen.
 
-    for element in koren.findall('pacient'):
-        pacient_id = element.get("id")
+    for element in root.findall('pacient'):
+        patient_id = element.get("id")
 
-        if pacient_id in vidjeni_id:
-            raise ValueError(f"Podvojen ID pacienta: {pacient_id}")
+        if patient_id in seen_ids:
+            raise ValueError(f"Duplicate patient ID: {patient_id}")
 
-        vidjeni_id.add(pacient_id)
+        seen_ids.add(patient_id)
 
-        pacient = {
+        patient = {
             "id": element.get("id"),
             "ime": element.findtext("ime"),
             "priimek": element.findtext("priimek"),
             "datumRojstva": element.findtext("datumRojstva")
         }
-        pacienti.append(pacient)
+        patients.append(patient)
 
-    return pacienti
-
-
+    return patients
 
 
-def ucitaj_dokumente(putanja):
-    stablo = ET.parse(putanja)
-    koren = stablo.getroot()
 
-    dokumenti = []
-    vidjeni_id = set()
 
-    for element in koren.findall('dokument'):
+def load_documents(path):
+    tree = ET.parse(path)
+    root = tree.getroot()
 
-        dokument_id = element.get("id")
+    documents = []
+    seen_ids = set()
 
-        if dokument_id in vidjeni_id:
-            raise ValueError(f"Podvojen ID dokumenta: {dokument_id}")
+    for element in root.findall('dokument'):
 
-        vidjeni_id.add(dokument_id)
+        document_id = element.get("id")
 
-        dokument = {
+        if document_id in seen_ids:
+            raise ValueError(f"Duplicate document ID: {document_id}")
+
+        seen_ids.add(document_id)
+
+        document = {
             "id": element.get("id"),
             "pacientId": element.get("pacientId"),
             "naziv": element.findtext("naziv"),
             "vrsta": element.findtext("vrsta"),
             "datum": element.findtext("datum")
         }
-        dokumenti.append(dokument)
+        documents.append(document)
 
-    return dokumenti 
-
-
-
-def ucitaj_meritve(putanja):
-    stablo = ET.parse(putanja)
-    koren = stablo.getroot()
-
-    meritve = []
-    vidjeni_id = set()
+    return documents
 
 
-    for element in koren.findall('meritev'):
-        meritev_id  = element.get("id")
-        if meritev_id in vidjeni_id:
-            raise ValueError(f"Podvojen ID meritve: {meritev_id}")
 
-        vidjeni_id.add(meritev_id)
+def load_measurements(path):
+    tree = ET.parse(path)
+    root = tree.getroot()
+
+    measurements = []
+    seen_ids = set()
+
+
+    for element in root.findall('meritev'):
+        measurement_id  = element.get("id")
+        if measurement_id in seen_ids:
+            raise ValueError(f"Duplicate measurement ID: {measurement_id}")
+
+        seen_ids.add(measurement_id)
         
-        meritev = {
+        measurement = {
             "id": element.get("id"),
             "dokumentId": element.get("dokumentId"),
             "naziv": element.findtext("naziv"),
@@ -108,137 +108,137 @@ def ucitaj_meritve(putanja):
             "stran": element.findtext("stran")
 
         }
-        meritve.append(meritev)
+        measurements.append(measurement)
 
-    return meritve
+    return measurements
 
-def povezi_podatke(pacienti, dokumenti, meritve):
-    pacienti_po_id = {
-        pacient["id"]: pacient   # uzmi samo kljuc iz vrednosti pacient
-        for pacient in pacienti
+def link_records(patients, documents, measurements):
+    patients_by_id = {
+        patient["id"]: patient   # Index each patient by ID.
+        for patient in patients
     }    
-    dokumenti_po_id = {
-        dokument["id"]:dokument
-        for dokument in dokumenti
+    documents_by_id = {
+        document["id"]:document
+        for document in documents
     }
 
-    rezultati = []
+    results = []
 
-    for meritev in meritve:
-        dokument = dokumenti_po_id[meritev["dokumentId"]]  #spojis po FK iz meritve
-        pacient = pacienti_po_id[dokument["pacientId"]]
+    for measurement in measurements:
+        document = documents_by_id[measurement["dokumentId"]]  # Look up the document referenced by this measurement.
+        patient = patients_by_id[document["pacientId"]]
 
-        rezultat = {
-            "pacientId": pacient["id"],
-            "ime": pacient["ime"],
-            "priimek": pacient["priimek"],
-            "dokumentId": dokument["id"],
-            "dokumentNaziv": dokument["naziv"],
-            "datum": dokument["datum"],
-            "meritevId": meritev["id"],
-            "naziv": meritev["naziv"],
-            "vrednost": meritev["vrednost"],
-            "enota": meritev["enota"],
-            "stran": meritev["stran"]
+        result = {
+            "pacientId": patient["id"],
+            "ime": patient["ime"],
+            "priimek": patient["priimek"],
+            "dokumentId": document["id"],
+            "dokumentNaziv": document["naziv"],
+            "datum": document["datum"],
+            "meritevId": measurement["id"],
+            "naziv": measurement["naziv"],
+            "vrednost": measurement["vrednost"],
+            "enota": measurement["enota"],
+            "stran": measurement["stran"]
         }
 
-        rezultati.append(rezultat)
+        results.append(result)
 
-    return rezultati
+    return results
 
-def filtriraj_po_pacijentu(povezani_podatki, pacient_id):
-    filtrirano = []
+def filter_by_patient(linked_records, patient_id):
+    filtered_records = []
 
-    for zapis in povezani_podatki:
-        if zapis["pacientId"] == pacient_id:
-            filtrirano.append(zapis)
-    return filtrirano
+    for record in linked_records:
+        if record["pacientId"] == patient_id:
+            filtered_records.append(record)
+    return filtered_records
 
-def filtriraj_nepopolne(povezani_podatki):
-    filtrirano = []
+def filter_incomplete(linked_records):
+    filtered_records = []
 
-    for zapis in povezani_podatki:
-        if not zapis['vrednost'] or not zapis['enota']:
-            filtrirano.append(zapis)
-    return filtrirano
+    for record in linked_records:
+        if not record['vrednost'] or not record['enota']:
+            filtered_records.append(record)
+    return filtered_records
     
 
 
 
 
-def izvezi_json(podatki, putanja):
-    with open(putanja, "w", encoding='utf-8') as fajl:
-        json.dump(podatki, fajl, ensure_ascii=False, indent=4)
+def export_json(records, path):
+    with open(path, "w", encoding='utf-8') as file:
+        json.dump(records, file, ensure_ascii=False, indent=4)
 
-def izvezi_xml(podatki, putanja):
-    koren = ET.Element("meritve")
+def export_xml(records, path):
+    root = ET.Element("meritve")
 
-    for zapis in podatki:
-        meritev = ET.SubElement(
-            koren, "meritev", id=zapis["meritevId"]
+    for record in records:
+        measurement = ET.SubElement(
+            root, "meritev", id=record["meritevId"]
         )
 
-        for kljuc, vrednost in zapis.items():
-            if kljuc == "meritevId":
+        for key, value in record.items():
+            if key == "meritevId":
                 continue
 
-            polje = ET.SubElement(meritev, kljuc)
-            polje.text = "" if vrednost is None else str(vrednost)
+            field = ET.SubElement(measurement, key)
+            field.text = "" if value is None else str(value)
 
-    ET.indent(koren, space="    ")
+    ET.indent(root, space="    ")
 
-    stablo = ET.ElementTree(koren)
-    stablo.write(
-        putanja,
+    tree = ET.ElementTree(root)
+    tree.write(
+        path,
         encoding="utf-8",
         xml_declaration=True
     )
 
 
 
-pacienti = ucitaj_paciente(PACIENTI_PATH)
-dokumenti = ucitaj_dokumente(DOKUMENTI_PATH)
-meritve = ucitaj_meritve(MERITVE_PATH)
-proveri_veze(pacienti, dokumenti, meritve)
+patients = load_patients(PATIENTS_PATH)
+documents = load_documents(DOCUMENTS_PATH)
+measurements = load_measurements(MEASUREMENTS_PATH)
+validate_relationships(patients, documents, measurements)
 
-povezani_podatki = povezi_podatke(pacienti,dokumenti, meritve)
-# print(povezani_podatki[0])
-
-
+linked_records = link_records(patients,documents, measurements)
+# print(linked_records[0])
 
 
-# for pacient in pacienti:
-#     print(f"Pacient: {pacient}\n")
-
-# for doc in dokumenti:
-#     print(f"Dokument: {doc} \n")
-
-# for mer in meritve:
-#     print(f"Meritev: {mer} \n")
-
-print("1 - Meritve izbranega pacienta")
-print("2 - Meritve z manjkajočo vrednostjo ali enoto")
-
-izbor = input("Izberite filter (1/2): ").strip()
-
-if izbor == '1':
-    pacient_id = input("Vnesite ID pacienta:").strip().upper()
-
-    filtrirano = filtriraj_po_pacijentu(povezani_podatki, pacient_id)
 
 
-elif izbor == '2':
-    filtrirano = filtriraj_nepopolne(povezani_podatki)
+# for patient in patients:
+#     print(f"Patient: {patient}\n")
+
+# for doc in documents:
+#     print(f"Document: {doc} \n")
+
+# for measurement in measurements:
+#     print(f"Measurement: {measurement} \n")
+
+print("1 - Measurements for a selected patient")
+print("2 - Measurements with a missing value or unit")
+
+choice = input("Choose a filter (1/2): ").strip()
+
+if choice == '1':
+    patient_id = input("Enter the patient ID: ").strip().upper()
+
+    filtered_records = filter_by_patient(linked_records, patient_id)
+
+
+elif choice == '2':
+    filtered_records = filter_incomplete(linked_records)
 else:
-    raise SystemExit("Neveljavna izbira.")
+    raise SystemExit("Invalid selection.")
 
 
-for zapis in filtrirano:
-    print(zapis)
+for record in filtered_records:
+    print(record)
 
-if not filtrirano:
-    print("Za izbranega pacienta ni meritev.")
+if not filtered_records:
+    print("No measurements found for the selected patient.")
 
     
-izvezi_json(filtrirano, BASE_DIR / "filtered" /  "filtrirano.json")
-izvezi_xml(filtrirano, BASE_DIR / "filtered" / "filtrirano.xml")
+export_json(filtered_records, BASE_DIR / "filtered" /  "filtrirano.json")
+export_xml(filtered_records, BASE_DIR / "filtered" / "filtrirano.xml")

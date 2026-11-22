@@ -1,5 +1,13 @@
 # AGENTS.md
 
+## Language
+
+Use English for all new or revised text across the MedBrief project. This applies to file names and contents, code identifiers and comments, documentation, prompts, user interface text, error messages, and responses in chat.
+
+## How to deliver code changes
+
+Leave all code edits to the user. For every proposed change, provide copy-ready code in the chat and identify the file and the exact block to replace or the location to insert it. Explain what the change would do, why you propose it, and its relevant advantages and drawbacks. The user decides whether to apply it and copies the code themselves. Apply the guidelines below when preparing proposals.
+
 Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
 
 **Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.

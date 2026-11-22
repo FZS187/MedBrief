@@ -1,0 +1,128 @@
+<div class="app-shell">
+<aside class="sidebar">
+  <a class="brand" href="./">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>
+    </svg>
+    MedBrief
+  </a>
+
+  <nav class="sidebar-nav" aria-label="Main navigation">
+    <a class="nav-item active" href="./" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m3 10 9-7 9 7M5 9v12h5v-6h4v6h5V9"/>
+      </svg>
+      Home
+    </a>
+
+    <span class="nav-item" aria-disabled="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="7" r="4"/>
+        <path d="M4 21v-2a8 8 0 0 1 16 0v2"/>
+      </svg>
+      Patients
+    </span>
+
+    <span class="nav-item" aria-disabled="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/>
+      </svg>
+      Templates
+    </span>
+
+    <span class="nav-item" aria-disabled="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 21h18M4 21v-6h4v6m2 0V10h4v11m2 0V4h4v17"/>
+      </svg>
+      Reports
+    </span>
+  </nav>
+
+  <span class="nav-item settings-item" aria-disabled="true">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m10 3-.6 2.3-1.7 1-2.3-.6-2 3.4 1.7 1.7v2l-1.7 1.7 2 3.4 2.3-.6 1.7 1L10 21h4l.6-2.3 1.7-1 2.3.6 2-3.4-1.7-1.7v-2l1.7-1.7-2-3.4-2.3.6-1.7-1L14 3z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </svg>
+    Settings
+  </span>
+</aside>
+
+  <main class="workspace">
+    <ol class="steps" aria-label="Document review steps">
+      <li class="current" aria-current="step"><span aria-hidden="true">1</span>Upload Documents</li>
+      <li><span aria-hidden="true">2</span>AI Summary</li>
+      <li><span aria-hidden="true">3</span>Checklist &amp; Results</li>
+    </ol>
+
+    <form class="upload-form" (submit)="continueReview($event)">
+      <header class="intro">
+        <div class="document-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" focusable="false">
+            <path d="M13.5 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/>
+            <path d="M13.5 2.5V9H20M12 12v6m-3-3h6"/>
+          </svg>
+        </div>
+        <h1>Upload Documents</h1>
+        <p>Add a PDF to prepare it for review.</p>
+      </header>
+
+      <section class="drop-zone" [class.is-dragging]="dragging()"
+        (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)"
+        (drop)="onDrop($event)" aria-label="PDF upload">
+        <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+          aria-hidden="true" focusable="false">
+          <path d="M7 17H6a4.5 4.5 0 0 1-.9-8.9 7 7 0 0 1 13.5.2A4.4 4.4 0 0 1 18 17h-1"/>
+          <path d="M12 22V11m-4 4 4-4 4 4"/>
+        </svg>
+        <h2>Drag and drop a PDF here</h2>
+        <input #fileInput type="file" accept=".pdf,application/pdf" hidden
+          (change)="chooseFile(fileInput)">
+        <button #chooseButton class="button secondary" type="button" (click)="fileInput.click()"
+          aria-describedby="file-limit">
+          <svg class="folder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+            aria-hidden="true" focusable="false">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          </svg>
+          {{ file() ? 'Replace file' : 'Choose file' }}
+        </button>
+        <p id="file-limit">One PDF, up to 10 MB</p>
+      </section>
+
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+
+      @if (file(); as selected) {
+        <div class="file-row">
+          <div class="file-details">
+            <strong>{{ selected.name }}</strong>
+            <span>{{ formatFileSize(selected.size) }}</span>
+          </div>
+          <button class="button secondary" type="button" (click)="removeFile(); chooseButton.focus()">
+            Remove file
+          </button>
+        </div>
+      }
+
+      <div class="field">
+        <label for="document-type">Document type</label>
+        <select #typeSelect id="document-type" required (change)="changeDocumentType(typeSelect.value)">
+          <option value="" disabled selected>Choose a document type</option>
+          @for (type of documentTypes; track type) {
+            <option [value]="type">{{ type }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="actions">
+        <p class="status" role="status">{{ ready() ? 'File ready for analysis' : '' }}</p>
+        <button type="submit" class="button primary" [disabled]="!canContinue()">
+          Next <span aria-hidden="true">→</span>
+        </button>
+      </div>
+    </form>
+  </main>
+</div>

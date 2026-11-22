@@ -1,14 +1,14 @@
 # MedBrief
 
-Konzolna aplikacija v Pythonu za povezovanje podatkov o pacientih, dokumentih in laboratorijskih meritvah iz datotek XML. Omogoča filtriranje po pacientu ali manjkajočih podatkih ter izvoz rezultatov v JSON in XML.
+A Python console application that links patient records, documents, and laboratory measurements from XML files. It filters measurements by patient or missing information and exports the results as JSON and XML.
 
-Aplikacija predstavlja začetno podatkovno fazo projekta MedBrief, katerega dolgoročni cilj je AI podpora pri pripravi zdravstvene dokumentacije. Vsi uporabljeni podatki so sintetični.
+The console application is the first stage of MedBrief, a project to help prepare medical documentation with AI. All sample data is synthetic.
 
-## Zagon
+## Getting started
 
-Potreben je **Python 3.9 ali novejši**. XML aplikacija uporablja samo standardne module `xml.etree.ElementTree`, `pathlib` in `json`. Odvisnosti za skripto v mapi `scraping/` (`beautifulsoup4` in `requests`) so navedene v `requirements.txt`.
+The XML console application requires **Python 3.9 or later** and uses the standard library modules `xml.etree.ElementTree`, `pathlib`, and `json`. Dependencies for the scraping script (`beautifulsoup4` and `requests`) are listed in `requirements.txt`.
 
-Klonirajte repozitorij in enkrat ustvarite virtualno okolje `.venv` v korenu projekta:
+Clone the repository and create a `.venv` virtual environment in the project root.
 
 ```bash
 git clone https://github.com/FZS187/MedBrief.git
@@ -16,9 +16,9 @@ cd MedBrief
 python -m venv .venv
 ```
 
-Če vaše okolje uporablja ukaz `python3`, okolje ustvarite z `python3 -m venv .venv`.
+If your system uses the `python3` command, create the environment with `python3 -m venv .venv`.
 
-Aktivirajte okolje v terminalu, ki ga uporabljate:
+Activate the environment in your terminal.
 
 **Windows PowerShell:**
 
@@ -32,36 +32,36 @@ Aktivirajte okolje v terminalu, ki ga uporabljate:
 .venv\Scripts\activate.bat
 ```
 
-**Linux / macOS (bash ali zsh):**
+**Linux / macOS (Bash or Zsh)**
 
 ```bash
 source .venv/bin/activate
 ```
 
-V aktiviranem okolju namestite odvisnosti in zaženite aplikacijo:
+With the environment active, install the dependencies and run the application.
 
 ```bash
 python -m pip install -r requirements.txt
 python py_xml/reading_xml.py
 ```
 
-Ob vsakem novem terminalu ponovno aktivirajte obstoječe okolje. Namestitev ponovite, ko se spremeni `requirements.txt`. Za izhod iz okolja uporabite:
+Activate the existing environment in each new terminal. Reinstall the dependencies when `requirements.txt` changes. Run the following command to leave the environment.
 
 ```bash
 deactivate
 ```
 
-Mapa `.venv/` je vključena v `.gitignore` in se ne shranjuje v Git. Vsak razvijalec ustvari svoje okolje iz `requirements.txt`.
+Git ignores `.venv/`. Each developer creates a local environment from `requirements.txt`.
 
 ## gRPC
 
 The unary `MedBriefService.AnalyzeDocument` RPC calls the existing
 `scraping.research.analysis.analyze_document` function. It accepts document text
 and type, and returns `document_type`, `summary`, and `missing_fields` as typed
-protobuf fields. The Streamlit document-analysis form uses the same gRPC client.
+protobuf fields.
 
-Flow: CLI or Streamlit -> generated stub -> local gRPC server -> existing
-document analysis -> protobuf response. The client never calls OpenAI directly.
+Flow: CLI -> generated stub -> local gRPC server -> Gemini API ->
+protobuf response.
 
 Run all commands below from `C:\Users\User\MedBrief` in **Windows PowerShell**,
 using Python 3.12+ and the existing `.venv`.
@@ -78,11 +78,17 @@ The compiler generates `grpc_api/medbrief_pb2.py` and
 `grpc_api/medbrief_pb2_grpc.py`. Do not edit these files by hand; regenerate them
 after changing the `.proto` contract.
 
-The server needs `OPENAI_API_KEY` in its environment or the root `.env` file.
-`OPENAI_MODEL` is optional; the existing analysis function defaults to
-`gpt-5.4-mini`. This method uses the OpenAI API and its normal account usage;
-it does not need Docker, SearXNG, or Frankensurf. Use synthetic document text.
-Keep existing `.env` entries when adding the OpenAI settings.
+Create an API key in [Google AI Studio](https://aistudio.google.com/apikey) and
+add `GEMINI_API_KEY` to the server environment or the root `.env` file. Keep
+the other entries in `.env`.
+
+```dotenv
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-3.5-flash-lite
+```
+
+`GEMINI_MODEL` is optional. The server defaults to `gemini-3.5-flash-lite` and
+uses the Gemini Interactions API. Use synthetic document text.
 
 **Terminal 1 - server:**
 
@@ -97,28 +103,28 @@ TLS or authentication. Stop the server with **Ctrl+C**.
 **Terminal 2 - client:**
 
 ```powershell
-.\.venv\Scripts\python.exe -m grpc_api.client --document-type "Laboratorij" --text "Synthetic patient TEST-001. Laboratory report dated 2026-11-15: HbA1c 7.2 %. Glucose 8.1 mmol/L."
+.\.venv\Scripts\python.exe -m grpc_api.client --document-type "Laboratory report" --text "Synthetic patient TEST-001. Laboratory report dated 2026-11-15: HbA1c 7.2 %. Glucose 8.1 mmol/L."
 ```
 
 Successful output has this shape; the summary and missing fields depend on the
 model response:
 
 ```text
-Document type: Laboratorij
+Document type: Laboratory report
 Summary: <document summary>
 Missing fields:
 - <missing field, or None if nothing was reported missing>
 ```
 
-Valid document types are `Laboratorij`, `Odpustno pismo`, and `Napotnica`.
+Valid document types are `Laboratory report`, `Discharge summary`, and `Referral`.
 The default RPC timeout is 70 seconds; use `--timeout 10` to change it. The
 server limits the external request to 60 seconds or the remaining RPC deadline,
 whichever is shorter.
 
-Manual invalid-input check (server running, no OpenAI call needed):
+With the server running, this invalid-input check runs locally:
 
 ```powershell
-.\.venv\Scripts\python.exe -m grpc_api.client --document-type "Laboratorij" --text " "
+.\.venv\Scripts\python.exe -m grpc_api.client --document-type "Laboratory report" --text " "
 ```
 
 Expected: `gRPC INVALID_ARGUMENT: Document text is required.`
@@ -134,15 +140,17 @@ quota/rate limits (`RESOURCE_EXHAUSTED`), timeouts (`DEADLINE_EXCEEDED`), and
 invalid or failed model output (`INTERNAL`). Failures never return an empty
 successful analysis.
 
-For the existing UI, leave the gRPC server running and start Streamlit in another
-terminal:
+## Running the document-analysis page
+
+Run from the project root in PowerShell. The page calls the same Gemini analysis
+function directly and reads `GEMINI_API_KEY` from the environment or root `.env`.
 
 ```powershell
-.\.venv\Scripts\python.exe -m streamlit run scraping/research/app.py --server.address 127.0.0.1
+.\.venv\Scripts\python.exe -m streamlit run document_app.py --server.address=127.0.0.1
 ```
 
-The document-analysis form now requires this server. The separate research
-search setup is described below.
+Select `Laboratory report`, paste `Synthetic report. Glucose 8.1. HbA1c 7.2%.` and
+click **Analyze**. The page displays the summary, missing fields, and JSON.
 
 ## Running the open-data visualization
 
@@ -274,111 +282,111 @@ docker compose up -d searxng
 
 The `latest` image tag does not automatically update an already downloaded image.
 
-## Uporaba
+## Using the XML console application
 
-Ob zagonu aplikacija prebere tri vhodne datoteke, preveri podvojene ID-je in povezave med zapisi ter prikaže meni:
-
-```text
-1 - Meritve izbranega pacienta
-2 - Meritve z manjkajočo vrednostjo ali enoto
-Izberite filter (1/2):
-```
-
-### 1. Filtriranje po pacientu
-
-Izberite možnost `1` in vnesite ID pacienta:
+At startup, the application reads the three input files, checks for duplicate IDs, validates record links, and displays the following menu.
 
 ```text
-Izberite filter (1/2): 1
-Vnesite ID pacienta:P001
+1 - Measurements for a selected patient
+2 - Measurements with a missing value or unit
+Choose a filter (1/2):
 ```
 
-Pri priloženih podatkih filter vrne tri meritve pacienta Marka Novaka:
+### 1. Filter by patient
 
-| Meritev | Dokument | Naziv   | Vrednost | Enota  |
+Choose option `1` and enter a patient ID.
+
+```text
+Choose a filter (1/2): 1
+Enter the patient ID: P001
+```
+
+With the sample data, the filter returns three measurements for Marko Novak.
+
+| Measurement | Document | Name    | Value    | Unit   |
 | ------- | -------- | ------- | -------- | ------ |
 | `M001`  | `D001`   | HbA1c   | 7.2      | %      |
-| `M002`  | `D001`   | Glukoza | 8.1      | mmol/L |
+| `M002`  | `D001`   | Glucose | 8.1      | mmol/L |
 | `M003`  | `D002`   | HbA1c   | 6.8      | %      |
 
-Program rezultate v konzoli izpiše kot slovarje. Sprejet je tudi vnos `p001`, ker se ID pretvori v velike črke.
+The application prints the results as dictionaries. It also accepts `p001` because it converts the ID to uppercase.
 
-### 2. Filtriranje nepopolnih meritev
+### 2. Filter incomplete measurements
 
-Izberite možnost `2`:
+Choose option `2`.
 
 ```text
-Izberite filter (1/2): 2
+Choose a filter (1/2): 2
 ```
 
-Filter poišče meritve, pri katerih manjka vrednost ali merska enota. Pri priloženih podatkih vrne:
+The filter finds measurements with a missing value or unit. The sample data returns the following measurements.
 
-| Meritev | Manjkajoči podatek |
+| Measurement | Missing information |
 | ------- | ------------------ |
-| `M005`  | Vrednost           |
-| `M007`  | Merska enota       |
-| `M010`  | Vrednost           |
-| `M013`  | Merska enota       |
+| `M005`  | Value              |
+| `M007`  | Unit               |
+| `M010`  | Value              |
+| `M013`  | Unit               |
 
-Neveljavna izbira menija zaključi program s sporočilom `Neveljavna izbira.`
+An invalid menu choice exits the application with the message `Invalid selection.`
 
-## Podatki in povezave
+## Data and relationships
 
-Vsaka vhodna datoteka vsebuje **15 zapisov**:
+Each input file contains **15 records**.
 
-| Datoteka             | Vsebina                                                 |
+| File                 | Contents                                                |
 | -------------------- | ------------------------------------------------------- |
-| `data/pacienti.xml`  | ID, ime, priimek in datum rojstva pacienta              |
-| `data/dokumenti.xml` | ID, pacientId, naziv, vrsta in datum dokumenta          |
-| `data/meritve.xml`   | ID, dokumentId, naziv, vrednost, enota in stran meritve |
+| `data/pacienti.xml`   | Patient ID, given name, family name, and date of birth  |
+| `data/dokumenti.xml`  | Document ID, patient ID, title, type, and date          |
+| `data/meritve.xml`    | Measurement ID, document ID, name, value, unit, and page |
 
-Vsak zapis ima enolični atribut `id`. Dokument prek atributa `pacientId` pripada pacientu, meritev pa prek atributa `dokumentId` pripada dokumentu.
+Each record has a unique `id` attribute. Each document links to a patient through `pacientId`, and each measurement links to a document through `dokumentId`.
 
-En pacient ima lahko več dokumentov, en dokument pa več meritev. Aplikacija podatke poveže prek ID-jev in za vsako meritev sestavi zapis s podatki o pacientu ter izvornem dokumentu.
+A patient can have multiple documents, and a document can have multiple measurements. The application joins records by ID and includes the patient and source document details in each measurement record.
 
-Datoteke vsebujejo besedilna in številčna polja, datume v obliki `YYYY-MM-DD` ter namenoma prazne vrednosti za preizkus filtriranja.
+The files include text, numbers, dates in `YYYY-MM-DD` format, and intentionally empty values for testing the filters.
 
-## Izvoz rezultatov
+## Exported results
 
-Po izbiri filtra se isti rezultati izpišejo v konzolo in shranijo v:
+After you choose a filter, the application prints the results and writes them to two files.
 
-- [`filtered/filtrirano.json`](filtered/filtrirano.json) — seznam objektov JSON;
-- [`filtered/filtrirano.xml`](filtered/filtrirano.xml) — elementi `<meritev>` znotraj korenskega elementa `<meritve>`.
+- [`filtered/filtrirano.json`](filtered/filtrirano.json) contains a list of JSON objects.
+- [`filtered/filtrirano.xml`](filtered/filtrirano.xml) contains `<meritev>` elements inside the `<meritve>` root element.
 
-Vsak izvoženi zapis vsebuje podatke o pacientu, meritvi in izvornem dokumentu, vključno z njegovo stranjo. Prazni podatki ostanejo prazni.
+Each exported record contains patient, measurement, and source document information, including the page number. Empty fields stay empty.
 
-Priložena primera izhoda vsebujeta štiri nepopolne meritve, pridobljene z drugim filtrom. Ob naslednjem izvozu se datoteki prepišeta z rezultati nove izbire.
+The sample output files contain the four incomplete measurements from the second filter. Each export overwrites both files with the latest results.
 
-Če filter ne vrne rezultatov, se izvozi prazen seznam JSON in XML brez posameznih meritev. Mapa `filtered/` mora obstajati in je vključena v repozitorij.
+If a filter finds no results, the application exports an empty JSON list and an XML file with no measurement elements. The application writes to the existing `filtered/` directory included in the repository.
 
-## Preverjanje identifikatorjev in povezav
+## ID and relationship validation
 
-Program prekine izvajanje z napako `ValueError`, če zazna:
+The application stops with a `ValueError` in any of these cases.
 
-- podvojen ID pacienta, dokumenta ali meritve znotraj iste vrste entitet;
-- dokument z referenco na neobstoječega pacienta;
-- meritev z referenco na neobstoječ dokument.
+- A duplicate patient, document, or measurement ID within the same record type.
+- A document that references a patient who does not exist.
+- A measurement that references a document that does not exist.
 
-Manjkajoča vrednost ali enota meritve je dovoljena in se obravnava kot nepopoln podatek.
+A measurement with a missing value or unit is valid and appears in the incomplete measurements filter.
 
-## Organizacija projekta
+## Project layout
 
-| Pot                                      | Namen                                                                |
+| Path                                     | Purpose                                                              |
 | ---------------------------------------- | -------------------------------------------------------------------- |
-| `py_xml/reading_xml.py`                  | Izvorna koda: branje, preverjanje, povezovanje, filtriranje in izvoz |
-| `data/`                                  | Tri vhodne datoteke XML                                              |
-| `filtered/`                              | Primera izhoda in rezultati naslednjih zagonov                       |
-| `project_info/Predstavitev_Projekta.pdf` | Predstavitev širše projektne ideje                                   |
-| `README.md`                              | Opis aplikacije in navodila za uporabo                               |
+| `py_xml/reading_xml.py`                   | Reads, validates, links, filters, and exports XML data                 |
+| `data/`                                  | Three XML input files                                                |
+| `filtered/`                              | Sample output files and subsequent exports                           |
+| `project_info/Predstavitev_Projekta.pdf`   | Presentation of the broader project idea                             |
+| `README.md`                              | Application overview and usage instructions                         |
 
-## Nadaljnji razvoj
+## Future development
 
-Širša zamisel projekta je opisana v [predstavitvi projekta](project_info/Predstavitev_Projekta.pdf). Predvidene nadgradnje vključujejo pridobivanje dokumentov prek Google Drive API-ja, obdelavo PDF-jev, pripravo povzetkov z navedbo virov prek Gemini API-ja ter uporabniški vmesnik za pregled in potrditev rezultatov.
+The [project presentation](project_info/Predstavitev_Projekta.pdf) describes planned work on retrieving documents through the Google Drive API, processing PDFs, generating summaries with source references through the Gemini API, and building an interface for reviewing and confirming results.
 
-Te funkcionalnosti v trenutni različici še niso implementirane.
+These features are outside the scope of the XML console application.
 
-## Avtor
+## Author
 
-Filip Sekulović  
-Univerza v Mariboru, FERI  
-Informatika in podatkovne tehnologije
+Filip Sekulović
+
+Informatics and Data Technologies, University of Maribor, FERI

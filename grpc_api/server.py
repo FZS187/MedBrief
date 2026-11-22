@@ -1,10 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 
 import grpc
-from openai import (
-    APIConnectionError, APIStatusError, APITimeoutError,
-    AuthenticationError, OpenAIError, PermissionDeniedError, RateLimitError,
-)
+from requests.exceptions import HTTPError, RequestException, Timeout
 
 from grpc_api import medbrief_pb2, medbrief_pb2_grpc
 from scraping.research.analysis import DOCUMENT_TYPES, analyze_document
@@ -27,23 +24,24 @@ class MedBriefService(medbrief_pb2_grpc.MedBriefServiceServicer):
 
         try:
             result = analyze_document(request.document_text, request.document_type, timeout=timeout)
-        except APITimeoutError:
-            context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "OpenAI request timed out.")
-        except APIConnectionError:
-            context.abort(grpc.StatusCode.UNAVAILABLE, "The OpenAI service could not be reached.")
-        except (AuthenticationError, PermissionDeniedError):
+        except Timeout:
+            context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "Gemini request timed out.")
+        except HTTPError as error:
+            status = error.response.status_code
+            if status in (408, 504):
+                context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "Gemini request timed out.")
+            if status == 429:
+                context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, "Gemini quota or rate limit exceeded.")
+            if status >= 500:
+                context.abort(grpc.StatusCode.UNAVAILABLE, "The Gemini service is temporarily unavailable.")
             context.abort(grpc.StatusCode.FAILED_PRECONDITION,
-                          "Check the server's OpenAI credentials and model access.")
-        except RateLimitError:
-            context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED,
-                          "OpenAI quota or rate limit exceeded.")
-        except APIStatusError as error:
-            code = grpc.StatusCode.UNAVAILABLE if error.status_code >= 500 else grpc.StatusCode.FAILED_PRECONDITION
-            context.abort(code, "OpenAI rejected the request; check service availability and model configuration.")
+                          "Gemini rejected the request. Check the server's API key and model access.")
+        except RequestException:
+            context.abort(grpc.StatusCode.UNAVAILABLE, "The Gemini service could not be reached.")
         except RuntimeError:
             context.abort(grpc.StatusCode.FAILED_PRECONDITION,
-                          "Set a valid OPENAI_API_KEY on the server.")
-        except (ValueError, OpenAIError):
+                          "Set a valid GEMINI_API_KEY on the server.")
+        except ValueError:
             context.abort(grpc.StatusCode.INTERNAL, "Document analysis did not produce a valid response.")
         except Exception:
             context.abort(grpc.StatusCode.INTERNAL, "Unexpected document processing failure.")

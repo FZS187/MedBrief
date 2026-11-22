@@ -1,11 +1,8 @@
 import asyncio
 
-import grpc
 import streamlit as st
 
-from grpc_api.client import analyze_document
 from scraping.research.adapter import search_query
-from scraping.research.analysis import DOCUMENT_TYPES
 
 
 def validate_query(query: str) -> str:
@@ -29,44 +26,6 @@ def main() -> None:
     st.set_page_config(page_title="MedBrief research", layout="wide")
     st.title("MedBrief research")
     st.caption("Search public sources and select links for later export.")
-
-    st.subheader("Analiza dokumenta")
-    with st.form("document_analysis"):
-        document_type = st.selectbox("Vrsta dokumenta", DOCUMENT_TYPES)
-        document_text = st.text_area(
-            "Besedilo dokumenta",
-            help="Prilepite besedilo po pretvorbi dokumenta.",
-            height=200,
-        )
-        analyze_clicked = st.form_submit_button("Analiziraj")
-
-    st.session_state.setdefault("document_analysis_result", None)
-    st.session_state.setdefault("document_analysis_input", None)
-    current_input = (document_type, document_text)
-    if st.session_state["document_analysis_input"] != current_input:
-        st.session_state["document_analysis_result"] = None
-    if analyze_clicked:
-        st.session_state["document_analysis_result"] = None
-        try:
-            with st.spinner("Analiziram dokument..."):
-                result = analyze_document(document_text, document_type)
-        except grpc.RpcError as error:
-            st.error(f"{error.code().name}: {error.details()}")
-        else:
-            st.session_state["document_analysis_result"] = result
-            st.session_state["document_analysis_input"] = current_input
-
-    analysis = st.session_state["document_analysis_result"]
-    if analysis is not None:
-        st.caption(f"Vrsta: {analysis.document_type}")
-        st.subheader("Povzetek")
-        st.text(analysis.summary)
-        st.subheader("Manjkajoči podatki")
-        if analysis.missing_fields:
-            for field in analysis.missing_fields:
-                st.text(f"• {field}")
-        else:
-            st.success("Ni manjkajočih podatkov.")
 
     # Initialize once; checkbox clicks must not erase the saved search.
     if "research_index" not in st.session_state:

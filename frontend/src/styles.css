@@ -1,0 +1,27 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f9fbff;
+  color: #0b1b3d;
+  font-family: Inter, system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+button,
+select {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid #0878ed;
+  outline-offset: 3px;
+}
+
+.sidebar a:focus-visible {
+  outline-color: white;
+}

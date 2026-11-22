@@ -21,7 +21,7 @@ def main() -> int:
     """Read CLI input and display a real RPC response or its error status."""
     parser = argparse.ArgumentParser(description="Analyze synthetic document text through MedBrief gRPC.")
     parser.add_argument("--text", required=True, help="Synthetic document text to analyze.")
-    parser.add_argument("--document-type", required=True, help="Laboratorij, Odpustno pismo, or Napotnica.")
+    parser.add_argument("--document-type", required=True, help="Laboratory report, Discharge summary, or Referral.")
     parser.add_argument("--timeout", type=float, default=70.0, help="RPC deadline in seconds (default: 70).")
     args = parser.parse_args()
     if not math.isfinite(args.timeout) or args.timeout <= 0:

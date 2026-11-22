@@ -5,8 +5,8 @@ __pycache__/
 *.py[cod]
 
 # Local research tools, internal state, and downloaded research output.
-/.research-dev/
-/.frankensurf-state/
+.research-dev/
+.frankensurf-state/
 /research/
 
 # Test and analysis caches, coverage output, and runtime logs.

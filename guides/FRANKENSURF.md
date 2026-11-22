@@ -388,7 +388,7 @@ When coding is explicitly requested:
 - Avoid frameworks, complex class hierarchies, database setup, medical decision engines, and LLM text-cleaning for the first version.
 - Keep search, manual selection, retrieval, extraction, quality check, and disk writing separable.
 - Explain the behavior and tests for the specific step that changed.
-- Use brief **Slovenian** code comments only where useful for coursework.
+- Use brief English code comments only where useful for coursework.
 - Obtain explicit approval before installations, environment changes, or destructive edits.
 
 **Recommended implementation order:**
