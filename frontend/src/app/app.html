@@ -118,8 +118,8 @@
       </div>
 
       <div class="actions">
-        <p class="status" role="status">{{ ready() ? 'File ready for analysis' : '' }}</p>
-        <button type="submit" class="button primary" [disabled]="!canContinue()">
+          <p class="status" role="status">{{ uploading() ? 'Uploading...' : uploadConfirmation() }}</p>        
+          <button type="submit" class="button primary" [disabled]="!canContinue()">
           Next <span aria-hidden="true">→</span>
         </button>
       </div>

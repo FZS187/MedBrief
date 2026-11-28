@@ -12,6 +12,12 @@ Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-s
 
 **Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
 
+## Code comments
+
+When proposing or writing code, use short, natural English comments to explain steps and decisions that may be hard to remember later. Write them for someone returning to the code after a break.
+
+Start each new source file that supports comments with two comment lines. Use the first line to state what the file does and the second to describe where it fits in MedBrief.
+
 ## 1. Think Before Coding
 
 **Don't assume. Don't hide confusion. Surface tradeoffs.**

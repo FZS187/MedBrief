@@ -10,3 +10,5 @@ pyaxis
 pandas
 matplotlib
 numpy 
+fastapi
+docling

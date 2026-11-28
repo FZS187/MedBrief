@@ -13,8 +13,11 @@ export class App {
   protected readonly documentType = signal('');
   protected readonly error = signal('');
   protected readonly dragging = signal(false);
-  protected readonly ready = signal(false);
-  protected readonly canContinue = computed(() => this.file() !== null && this.documentType() !== '');
+  protected readonly uploadConfirmation = signal('');
+  protected readonly uploading = signal(false);
+  protected readonly canContinue = computed(
+  () => this.file() !== null && this.documentType() !== '' && !this.uploading(),
+);
 
   protected chooseFile(input: HTMLInputElement): void {
     if (input.files?.length) {
@@ -46,18 +49,67 @@ export class App {
   protected removeFile(): void {
     this.file.set(null);
     this.error.set('');
-    this.ready.set(false);
+    this.uploadConfirmation.set('');  
   }
 
   protected changeDocumentType(value: string): void {
     this.documentType.set(value);
-    this.ready.set(false);
+    this.uploadConfirmation.set('');  
   }
 
-  protected continueReview(event: SubmitEvent): void {
+
+    private uploadDocument(file: File, documentType: string): Promise<Response> {
+    const body = new FormData();
+    body.append('file', file);
+    body.append('document_type', documentType);
+    return fetch('/api/analyze-document', {
+      method: 'POST',
+      body,
+    });
+  }
+
+  protected async continueReview(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (this.canContinue()) {
-      this.ready.set(true);
+
+    const file = this.file();
+    const documentType = this.documentType();
+
+    if (!file || !this.canContinue()) {
+      return;
+    }
+
+ 
+    this.uploading.set(true);
+    this.uploadConfirmation.set('');
+    this.error.set('');
+
+    try {
+     const response = await this.uploadDocument(file, documentType);
+
+      if (!response.ok) {
+        throw new Error(`Upload failed (HTTP ${response.status}).`);
+      }
+
+      const result = await response.json();
+      if (result.status !== 'ok') {
+        throw new Error('Unexpected backend response.');
+      }
+
+      if (this.file() === file && this.documentType() === documentType) {
+          const missingFields: string[] = result.missing_fields;
+        // An empty list is still a successful analysis.
+          this.uploadConfirmation.set(
+            missingFields.length === 0
+            ? 'No missing fields reported.'
+            : `Missing fields: ${missingFields.join(', ')}`,
+        );
+      }
+    } catch {
+      if (this.file() === file && this.documentType() === documentType) {
+        this.error.set('Could not upload the document. Try again.');
+      }
+    } finally {
+      this.uploading.set(false);
     }
   }
 
