@@ -196,49 +196,48 @@ def export_xml(records, path):
 
 
 
-patients = load_patients(PATIENTS_PATH)
-documents = load_documents(DOCUMENTS_PATH)
-measurements = load_measurements(MEASUREMENTS_PATH)
-validate_relationships(patients, documents, measurements)
+def main():
+    patients = load_patients(PATIENTS_PATH)
+    documents = load_documents(DOCUMENTS_PATH)
+    measurements = load_measurements(MEASUREMENTS_PATH)
+    validate_relationships(patients, documents, measurements)
 
-linked_records = link_records(patients,documents, measurements)
-# print(linked_records[0])
-
-
-
-
-# for patient in patients:
-#     print(f"Patient: {patient}\n")
-
-# for doc in documents:
-#     print(f"Document: {doc} \n")
-
-# for measurement in measurements:
-#     print(f"Measurement: {measurement} \n")
-
-print("1 - Measurements for a selected patient")
-print("2 - Measurements with a missing value or unit")
-
-choice = input("Choose a filter (1/2): ").strip()
-
-if choice == '1':
-    patient_id = input("Enter the patient ID: ").strip().upper()
-
-    filtered_records = filter_by_patient(linked_records, patient_id)
+    linked_records = link_records(patients, documents, measurements)
+    # print(linked_records[0])
 
 
-elif choice == '2':
-    filtered_records = filter_incomplete(linked_records)
-else:
-    raise SystemExit("Invalid selection.")
 
 
-for record in filtered_records:
-    print(record)
+    # for patient in patients:
+    #     print(f"Patient: {patient}\n")
 
-if not filtered_records:
-    print("No measurements found for the selected patient.")
+    # for doc in documents:
+    #     print(f"Document: {doc} \n")
 
-    
-export_json(filtered_records, BASE_DIR / "filtered" /  "filtrirano.json")
-export_xml(filtered_records, BASE_DIR / "filtered" / "filtrirano.xml")
+    # for measurement in measurements:
+    #     print(f"Measurement: {measurement} \n")
+
+    print("1 - Measurements for a selected patient")
+    print("2 - Measurements with a missing value or unit")
+
+    choice = input("Choose a filter (1/2): ").strip()
+    if choice == '1':
+        patient_id = input("Enter the patient ID: ").strip().upper()
+        filtered_records = filter_by_patient(linked_records, patient_id)
+    elif choice == '2':
+        filtered_records = filter_incomplete(linked_records)
+    else:
+        raise SystemExit("Invalid selection.")
+
+    for record in filtered_records:
+        print(record)
+
+    if not filtered_records:
+        print("No measurements found for the selected patient.")
+
+    export_json(filtered_records, BASE_DIR / "filtered" / "filtrirano.json")
+    export_xml(filtered_records, BASE_DIR / "filtered" / "filtrirano.xml")
+
+
+if __name__ == "__main__":
+    main()
