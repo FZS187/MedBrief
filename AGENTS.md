@@ -6,7 +6,8 @@ Use English for all new or revised text across the MedBrief project. This applie
 
 ## How to deliver code changes
 
-Leave all code edits to the user. For every proposed change, provide copy-ready code in the chat and identify the file and the exact block to replace or the location to insert it. Explain what the change would do, why you propose it, and its relevant advantages and drawbacks. The user decides whether to apply it and copies the code themselves. Apply the guidelines below when preparing proposals.
+- Apply requested frontend changes directly in the project, including layout, styling, and presentation behavior.
+- Work through application logic together with the user, including backend, document-processing, analysis, and business rules. Discuss the approach, then provide copy-ready code in chat with the exact file and block to change. Explain what the change does, why it is proposed, and its relevant tradeoffs. The user decides whether to apply it and pastes the code themselves.
 
 Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
 

@@ -160,12 +160,11 @@ From the project root, run in **Windows PowerShell**:
 .\.venv\Scripts\python.exe -m streamlit run open_data/open_data.py
 ```
 
-## Running the public research app (SearXNG + Streamlit)
+## Running the public research app (SearXNG, RabbitMQ, and Streamlit)
 
 This optional research tool is separate from the XML console app above. It uses
-Streamlit and Frankensurf in WSL, with SearXNG running in Docker Desktop.
-Python packages are installed from the two requirements files; Docker reads
-`compose.yaml` to start SearXNG. There is currently no combined launcher script.
+Streamlit and Frankensurf in WSL, with SearXNG and RabbitMQ running in Docker
+Desktop. A separate Python worker exports selected articles.
 
 ### First-time setup
 
@@ -247,7 +246,7 @@ cd /mnt/c/Users/User/MedBrief
 Keep this terminal open and visit <http://localhost:8501>, or the address printed
 by Streamlit. Search requires at least two letters. A new search replaces the
 previous results and clears selection; selecting rows updates the counter
-without starting another search. Article export is not implemented yet.
+without starting another search.
 
 The adapter uses automatic routing restricted to free sources, with paid
 fallbacks disabled. It can use the local Docker SearXNG instance. Its internal
@@ -263,13 +262,45 @@ If search fails, distinguish these cases:
 - `PROVIDER_DOWN`: check the container and whether WSL can reach
   `http://127.0.0.1:8088`. Opening it from Windows alone does not prove WSL access.
 
-### Stop and update
+### Export selected articles to Markdown
 
-Stop Streamlit with **Ctrl+C** in its WSL terminal. Stop SearXNG from the project
-root in PowerShell:
+Before starting RabbitMQ for the first time, add `RABBITMQ_PASSWORD` with a
+unique local password to the same project `.env` file. RabbitMQ uses the
+username `medbrief` by default. Keep the existing `SEARXNG_SECRET` entry.
+
+In **PowerShell**, from the project root, start the broker.
 
 ```powershell
-docker compose stop searxng
+docker compose up -d rabbitmq
+```
+
+In a second **WSL** terminal, start the worker. Use the same environment as
+the Streamlit app and keep both terminals open.
+
+```sh
+cd /mnt/c/Users/User/MedBrief
+./.research-dev/venv-wsl/bin/python -m scraping.research.export_worker
+```
+
+Search in Streamlit, select the rows you want, and click **Export selected**.
+You can run another search while the worker runs. The **Exports** section
+updates automatically and shows the path to each saved article or the reason
+it failed. Find the Markdown files and `status.json` under
+`research/exports/<search>-<job-id>/`. The worker reads public HTML, Markdown,
+and plain text using free HTTP. PDF files are reported as unsupported.
+
+For a demo, queue two articles with the worker stopped and start a different
+search. Then start the worker and watch the original batch finish in **Exports**.
+The list of exports belongs to the current browser session. Saved files stay
+on disk after you close the tab.
+
+### Stop and update
+
+Stop Streamlit and the worker with **Ctrl+C** in their WSL terminals. Stop
+SearXNG and RabbitMQ from the project root in PowerShell.
+
+```powershell
+docker compose stop searxng rabbitmq
 ```
 
 Start it again with `docker compose up -d searxng`. To fetch a newer SearXNG image
@@ -382,6 +413,8 @@ A measurement with a missing value or unit is valid and appears in the incomplet
 ## Future development
 
 The [project presentation](project_info/Predstavitev_Projekta.pdf) describes planned work on retrieving documents through the Google Drive API, processing PDFs, generating summaries with source references through the Gemini API, and building an interface for reviewing and confirming results.
+
+- **Patient history in model context.** When analysis is available per patient, include the summary of every prior report for that patient dated within the preceding six months in the context sent to the model.
 
 These features are outside the scope of the XML console application.
 

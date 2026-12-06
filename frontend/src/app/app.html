@@ -118,10 +118,30 @@
       </div>
 
       <div class="actions">
-          <p class="status" role="status">{{ uploading() ? 'Uploading...' : uploadConfirmation() }}</p>        
-          <button type="submit" class="button primary" [disabled]="!canContinue()">
-          Next <span aria-hidden="true">→</span>
+        <button type="submit" class="button primary" [disabled]="!canContinue()">
+          Analyze document
         </button>
+      </div>
+
+      <div role="status">
+        @if (uploading()) {
+          <p class="analysis-progress">Analyzing document…</p>
+        } @else if (missingFields(); as fields) {
+          @if (fields.length === 0) {
+            <div class="results-card results-card--clear">
+              <p>No missing fields reported.</p>
+            </div>
+          } @else {
+            <div class="results-card results-card--missing">
+              <h2>{{ fields.length }} {{ fields.length === 1 ? 'missing field' : 'missing fields' }}</h2>
+              <ul>
+                @for (field of fields; track $index) {
+                  <li>{{ field }}</li>
+                }
+              </ul>
+            </div>
+          }
+        }
       </div>
     </form>
   </main>

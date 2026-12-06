@@ -13,7 +13,7 @@ export class App {
   protected readonly documentType = signal('');
   protected readonly error = signal('');
   protected readonly dragging = signal(false);
-  protected readonly uploadConfirmation = signal('');
+  protected readonly missingFields = signal<string[] | null>(null);
   protected readonly uploading = signal(false);
   protected readonly canContinue = computed(
   () => this.file() !== null && this.documentType() !== '' && !this.uploading(),
@@ -49,12 +49,12 @@ export class App {
   protected removeFile(): void {
     this.file.set(null);
     this.error.set('');
-    this.uploadConfirmation.set('');  
+    this.missingFields.set(null);  
   }
 
   protected changeDocumentType(value: string): void {
     this.documentType.set(value);
-    this.uploadConfirmation.set('');  
+    this.missingFields.set(null);  
   }
 
 
@@ -80,7 +80,7 @@ export class App {
 
  
     this.uploading.set(true);
-    this.uploadConfirmation.set('');
+    this.missingFields.set(null);
     this.error.set('');
 
     try {
@@ -98,11 +98,7 @@ export class App {
       if (this.file() === file && this.documentType() === documentType) {
           const missingFields: string[] = result.missing_fields;
         // An empty list is still a successful analysis.
-          this.uploadConfirmation.set(
-            missingFields.length === 0
-            ? 'No missing fields reported.'
-            : `Missing fields: ${missingFields.join(', ')}`,
-        );
+           this.missingFields.set(result.missing_fields);
       }
     } catch {
       if (this.file() === file && this.documentType() === documentType) {
