@@ -5,11 +5,12 @@ import asyncio
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-
+from hashlib import sha256
+from .indexes import canonical_url
 import pika
 
 from .adapter import open_article_runtime, read_article
-from .exports import EXPORT_QUEUE, connect_to_broker, export_folder, filename_slug
+from .exports import EXPORT_QUEUE, connect_to_broker, export_folder, filename_slug,export_status_path
 
 
 def decode_job(body: bytes) -> dict:
@@ -45,7 +46,9 @@ def write_atomic(path: Path, text: str) -> None:
 
 def save_article(folder: Path, query: str, article: dict, result: dict) -> str:
     """Save the extracted body with enough information to trace it to its source."""
-    name = f"{filename_slug(article['title'], 'article')}-{article['id']}.md"
+    # Result IDs can change between searches, so use the URL to distinguish articles.
+    url_hash = sha256(canonical_url(article["url"]).encode("utf-8")).hexdigest()[:12]
+    name = f"{filename_slug(article['title'], 'article')}-{url_hash}.md"
     title = " ".join((result["title"] or article["title"]).split())
     retrieved_at = datetime.now(timezone.utc).isoformat()
     lines = [
@@ -69,8 +72,8 @@ def save_article(folder: Path, query: str, article: dict, result: dict) -> str:
 async def export_job(job: dict, connection) -> None:
     """Process each URL independently and preserve completed work on redelivery."""
     folder = export_folder(job)
-    folder.mkdir(parents=True, exist_ok=True)
-    status_path = folder / "status.json"
+    status_path = export_status_path(job)
+    status_path.parent.mkdir(parents=True, exist_ok=True)
     status = {"state": "exporting", "articles": []}
     if status_path.exists():
         previous = json.loads(status_path.read_text(encoding="utf-8"))

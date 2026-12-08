@@ -21,12 +21,21 @@ def filename_slug(text: str, fallback: str) -> str:
 
 
 def export_folder(job: dict) -> Path:
-    """Find the same folder from either process or after redelivery."""
+    """Return the shared folder for repeated exports of this search."""
     job_id = job["job_id"]
     if not isinstance(job_id, str) or not re.fullmatch(r"[0-9a-f]{32}", job_id):
         raise ValueError("Invalid export job ID.")
-    return EXPORT_ROOT / f"{filename_slug(job['query'], 'search')}-{job_id}"
 
+    query = " ".join(job["query"].lower().split())
+    slug = filename_slug(job["query"], "search")
+    if re.fullmatch(r"con|prn|aux|nul|com[1-9]|lpt[1-9]", slug):
+        slug = f"search-{slug}"
+    return EXPORT_ROOT / slug
+
+
+def export_status_path(job: dict) -> Path:
+    """Give each export its own progress file inside the shared search folder."""
+    return export_folder(job) / ".jobs" / f"{job['job_id']}.json"
 
 def make_export_job(query: str, results: list[dict], selected_rows: list[int]) -> dict:
     """Copy the selected results before another search can replace the table."""

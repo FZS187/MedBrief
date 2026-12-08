@@ -4,7 +4,7 @@ import json
 import streamlit as st
 
 from scraping.research.adapter import search_query
-from scraping.research.exports import PROJECT_ROOT, export_folder, make_export_job, publish_export
+from scraping.research.exports import PROJECT_ROOT, export_folder, make_export_job, publish_export,export_status_path
 
 
 def validate_query(query: str) -> str:
@@ -29,7 +29,7 @@ def show_exports(jobs: list[dict], polling: bool) -> None:
         st.subheader(job["query"])
         st.caption(folder.relative_to(PROJECT_ROOT).as_posix())
         try:
-            progress = json.loads((folder / "status.json").read_text(encoding="utf-8"))
+            progress = json.loads(export_status_path(job).read_text(encoding="utf-8"))
         except FileNotFoundError:
             st.info("Queued")
             continue
